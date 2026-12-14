@@ -13,13 +13,30 @@ function env_bool(string $key, bool $default): bool
     return $value ?? $default;
 }
 
+function required_env_value(string $key): string
+{
+    $value = getenv($key);
+    if ($value === false || trim($value) === '') {
+        throw new RuntimeException('Missing required environment variable: '.$key);
+    }
+    return $value;
+}
+
 $hosted = env_value('VERCEL') === '1' || env_value('VERCEL_ENV') !== '';
 
-define('DB_HOST', env_value('DB_HOST', '127.0.0.1'));
-define('DB_PORT', env_value('DB_PORT', '3306'));
-define('DB_NAME', env_value('DB_NAME', 'visitor_log'));
-define('DB_USER', env_value('DB_USER', 'root'));
-define('DB_PASS', env_value('DB_PASS'));
+if ($hosted) {
+    error_reporting(E_ALL);
+    ini_set('display_errors', '0');
+    ini_set('display_startup_errors', '0');
+    ini_set('log_errors', '1');
+    ini_set('error_log', 'php://stderr');
+}
+
+define('DB_HOST', $hosted ? required_env_value('DB_HOST') : env_value('DB_HOST', '127.0.0.1'));
+define('DB_PORT', $hosted ? required_env_value('DB_PORT') : env_value('DB_PORT', '3306'));
+define('DB_NAME', $hosted ? required_env_value('DB_NAME') : env_value('DB_NAME', 'visitor_log'));
+define('DB_USER', $hosted ? required_env_value('DB_USER') : env_value('DB_USER', 'root'));
+define('DB_PASS', $hosted ? required_env_value('DB_PASS') : env_value('DB_PASS'));
 define('APP_NAME', env_value('APP_NAME', 'VisitFlow'));
 define('ALLOW_ADMIN_SETUP', env_bool('ALLOW_ADMIN_SETUP', !$hosted));
 define('DB_SSL_CA', __DIR__.DIRECTORY_SEPARATOR.'certs'.DIRECTORY_SEPARATOR.'tidb-ca.pem');
@@ -77,8 +94,16 @@ function db(): PDO
         ];
         if (env_value('VERCEL') === '1' || env_value('VERCEL_ENV') !== '') {
             if (!is_file(DB_SSL_CA)) throw new RuntimeException('TiDB CA certificate is missing from the deployment bundle.');
-            $options[PDO::MYSQL_ATTR_SSL_CA] = DB_SSL_CA;
-            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+            if (class_exists('Pdo\\Mysql')) {
+                $options[constant('Pdo\\Mysql::ATTR_SSL_CA')] = DB_SSL_CA;
+                $options[constant('Pdo\\Mysql::ATTR_SSL_VERIFY_SERVER_CERT')] = true;
+            } else {
+                if (!defined('PDO::MYSQL_ATTR_SSL_CA') || !defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT')) {
+                    throw new RuntimeException('This PHP runtime does not support MySQL TLS options.');
+                }
+                $options[constant('PDO::MYSQL_ATTR_SSL_CA')] = DB_SSL_CA;
+                $options[constant('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT')] = true;
+            }
         }
         $pdo = new PDO('mysql:host='.DB_HOST.';port='.DB_PORT.';dbname='.DB_NAME.';charset=utf8mb4', DB_USER, DB_PASS, $options);
     }
