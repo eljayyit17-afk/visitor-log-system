@@ -1,15 +1,35 @@
 {
   "version": 2,
   "functions": {
-    "*.php": {
+    "api/*.php": {
       "runtime": "vercel-php@0.9.0",
       "includeFiles": ["certs/tidb-ca.pem"]
     }
   },
   "routes": [
     {
-      "src": "/(?:config|setup)\\.php|/.*\\.(?:sql|env)(?:\\..*)?$|/certs/.*|/\\.gitignore$",
+      "src": "/(?:config|setup)\\.php|/.*\\.(?:sql|env)(?:\\..*)?$|/certs(?:/.*)?|/\\.gitignore$",
       "status": 404
+    },
+    {
+      "src": "/(?!index\\.php$|login\\.php$|logout\\.php$)[^/]+\\.php$",
+      "status": 404
+    },
+    {
+      "src": "/$",
+      "dest": "/api/index.php"
+    },
+    {
+      "src": "/index\\.php$",
+      "dest": "/api/index.php"
+    },
+    {
+      "src": "/login\\.php$",
+      "dest": "/api/login.php"
+    },
+    {
+      "src": "/logout\\.php$",
+      "dest": "/api/logout.php"
     }
   ]
 }

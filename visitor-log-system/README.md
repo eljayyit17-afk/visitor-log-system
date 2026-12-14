@@ -50,8 +50,8 @@ This project uses the lightweight community `vercel-php` runtime. It does not ad
    - `DB_PASS` — hosted database password
    - `ALLOW_ADMIN_SETUP=false`
    The TiDB CA is loaded from the bundled `__DIR__/certs/tidb-ca.pem`; it is not a Vercel environment variable.
-6. Import the repository into Vercel with the project root set to this folder. Vercel will use `vercel.json`, bundle `certs/tidb-ca.pem`, and use the pinned `vercel-php` community runtime. No build command, install command, or output directory is needed.
-7. After deployment, verify `/login.php`, login, check-in, check-out, search, and `/index.php?page=reports&export=csv`. Confirm `/setup.php`, `/config.php`, `/database.sql`, and `/certs/tidb-ca.pem` return 404.
+6. Import the repository into Vercel with **Root Directory** set to `visitor-log-system` (the folder containing `vercel.json`). Vercel will use the `api/` PHP entry-point wrappers, bundle `certs/tidb-ca.pem`, and use the pinned `vercel-php` community runtime. No build command, install command, or output directory is needed.
+7. After deployment, verify `/`, `/index.php`, `/login.php`, login, check-in, check-out, search, and `/index.php?page=reports&export=csv`. Confirm `/setup.php`, `/config.php`, `/database.sql`, and `/certs/tidb-ca.pem` return 404. CSS should remain available at `/assets/style.css`.
 
 Do not commit `.env`, `.vercel/`, database exports containing credentials, or any file containing a real password. The tracked `.env.example` contains placeholders only. Vercel environment variables are configured in the dashboard, not in the repository.
 
