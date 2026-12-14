@@ -24,3 +24,10 @@ CREATE TABLE IF NOT EXISTS visitors (
  INDEX idx_checkout (check_out),
  CONSTRAINT fk_visitor_admin FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL
 );
+
+CREATE TABLE IF NOT EXISTS app_sessions (
+ id VARCHAR(128) PRIMARY KEY,
+ data MEDIUMBLOB NOT NULL,
+ last_accessed INT UNSIGNED NOT NULL,
+ INDEX idx_session_last_accessed (last_accessed)
+);

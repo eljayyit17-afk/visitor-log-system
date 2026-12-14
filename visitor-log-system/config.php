@@ -1,21 +1,86 @@
 <?php
 declare(strict_types=1);
-const DB_HOST = 'localhost';
-const DB_NAME = 'visitor_log';
-const DB_USER = 'Nikki';
-const DB_PASS = 'Awit9123_';
-const APP_NAME = 'VisitFlow';
 
-if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+function env_value(string $key, string $default = ''): string
+{
+    $value = getenv($key);
+    return $value === false ? $default : $value;
+}
 
-function db(): PDO {
+function env_bool(string $key, bool $default): bool
+{
+    $value = filter_var(env_value($key, $default ? 'true' : 'false'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+    return $value ?? $default;
+}
+
+$hosted = env_value('VERCEL') === '1' || env_value('VERCEL_ENV') !== '';
+
+define('DB_HOST', env_value('DB_HOST', '127.0.0.1'));
+define('DB_PORT', env_value('DB_PORT', '3306'));
+define('DB_NAME', env_value('DB_NAME', 'visitor_log'));
+define('DB_USER', env_value('DB_USER', 'root'));
+define('DB_PASS', env_value('DB_PASS'));
+define('APP_NAME', env_value('APP_NAME', 'VisitFlow'));
+define('ALLOW_ADMIN_SETUP', env_bool('ALLOW_ADMIN_SETUP', !$hosted));
+define('DB_SSL_CA', __DIR__.DIRECTORY_SEPARATOR.'certs'.DIRECTORY_SEPARATOR.'tidb-ca.pem');
+
+final class DatabaseSessionHandler implements SessionHandlerInterface
+{
+    public function open(string $path, string $name): bool { return true; }
+    public function close(): bool { return true; }
+
+    public function read(string $id): string
+    {
+        $query = db()->prepare('SELECT data FROM app_sessions WHERE id = ? AND last_accessed >= ?');
+        $query->execute([$id, time() - (int)ini_get('session.gc_maxlifetime')]);
+        return (string)($query->fetchColumn() ?: '');
+    }
+
+    public function write(string $id, string $data): bool
+    {
+        $query = db()->prepare('INSERT INTO app_sessions (id, data, last_accessed) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data), last_accessed = VALUES(last_accessed)');
+        return $query->execute([$id, $data, time()]);
+    }
+
+    public function destroy(string $id): bool
+    {
+        $query = db()->prepare('DELETE FROM app_sessions WHERE id = ?');
+        return $query->execute([$id]);
+    }
+
+    public function gc(int $max_lifetime): int|false
+    {
+        $query = db()->prepare('DELETE FROM app_sessions WHERE last_accessed < ?');
+        $query->execute([time() - $max_lifetime]);
+        return $query->rowCount();
+    }
+}
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_set_cookie_params([
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure' => $hosted || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+    ]);
+    if ($hosted) session_set_save_handler(new DatabaseSessionHandler(), true);
+    session_start();
+}
+
+function db(): PDO
+{
     static $pdo = null;
     if ($pdo === null) {
-        $pdo = new PDO('mysql:host='.DB_HOST.';dbname='.DB_NAME.';charset=utf8mb4', DB_USER, DB_PASS, [
+        $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
-        ]);
+        ];
+        if (env_value('VERCEL') === '1' || env_value('VERCEL_ENV') !== '') {
+            if (!is_file(DB_SSL_CA)) throw new RuntimeException('TiDB CA certificate is missing from the deployment bundle.');
+            $options[PDO::MYSQL_ATTR_SSL_CA] = DB_SSL_CA;
+            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+        }
+        $pdo = new PDO('mysql:host='.DB_HOST.';port='.DB_PORT.';dbname='.DB_NAME.';charset=utf8mb4', DB_USER, DB_PASS, $options);
     }
     return $pdo;
 }

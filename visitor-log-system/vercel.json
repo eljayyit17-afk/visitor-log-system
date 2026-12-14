@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "functions": {
+    "*.php": {
+      "runtime": "vercel-php@0.9.0",
+      "includeFiles": ["certs/tidb-ca.pem"]
+    }
+  },
+  "routes": [
+    {
+      "src": "/(?:config|setup)\\.php|/.*\\.(?:sql|env)(?:\\..*)?$|/certs/.*|/\\.gitignore$",
+      "status": 404
+    }
+  ]
+}

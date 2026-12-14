@@ -1,5 +1,9 @@
 <?php
 require __DIR__.'/config.php';
+if (!ALLOW_ADMIN_SETUP) {
+    http_response_code(404);
+    exit('Admin setup is disabled for this deployment. Provision the demo administrator directly in the database.');
+}
 try { $count = (int) db()->query('SELECT COUNT(*) FROM admins')->fetchColumn(); }
 catch (PDOException $ex) { http_response_code(500); exit('Database not ready. Import database.sql and check config.php first.'); }
 if ($count > 0) redirect('login.php');

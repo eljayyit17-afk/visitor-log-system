@@ -1,9 +1,12 @@
 <?php
 require __DIR__.'/config.php';
 if (logged_in()) redirect('index.php');
-try { if ((int) db()->query('SELECT COUNT(*) FROM admins')->fetchColumn() === 0) redirect('setup.php'); }
+try { if ((int) db()->query('SELECT COUNT(*) FROM admins')->fetchColumn() === 0 && ALLOW_ADMIN_SETUP) redirect('setup.php'); }
 catch (PDOException $ex) { exit('Database not ready. Import database.sql and check config.php.'); }
 $error = '';
+if (!ALLOW_ADMIN_SETUP && (int) db()->query('SELECT COUNT(*) FROM admins')->fetchColumn() === 0) {
+    $error = 'The demo administrator has not been provisioned yet.';
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $email = strtolower(trim((string)($_POST['email'] ?? '')));
